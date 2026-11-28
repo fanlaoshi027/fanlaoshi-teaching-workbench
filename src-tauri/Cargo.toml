@@ -1,0 +1,16 @@
+[package]
+name = "fanlaoshi-teaching-workbench"
+version = "0.1.0"
+description = "樊老师数学笔记 · 教学与内容运营工作台"
+authors = ["樊老师数学笔记"]
+edition = "2021"
+
+[lib]
+name = "fanlaoshi_teaching_workbench_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
