@@ -125,7 +125,7 @@ fn migrate(conn: &Connection) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn list_courses(app: AppHandle) -> Result<Vec<Course>, String> {
+fn list_courses(app: AppHandle) -> Result<Vec<Course>, String> {
     let conn = connect(&app)?;
     let mut stmt = conn.prepare(
         "SELECT id, title, grade, term, description, created_at, updated_at
@@ -139,7 +139,7 @@ pub fn list_courses(app: AppHandle) -> Result<Vec<Course>, String> {
 }
 
 #[tauri::command]
-pub fn create_course(app: AppHandle, title: String, grade: String, term: String, description: String) -> Result<Course, String> {
+fn create_course(app: AppHandle, title: String, grade: String, term: String, description: String) -> Result<Course, String> {
     let clean_title = title.trim();
     if clean_title.is_empty() { return Err("课程名称不能为空".into()); }
     if clean_title.chars().count() > 120 { return Err("课程名称不能超过 120 个字符".into()); }
@@ -157,7 +157,7 @@ pub fn create_course(app: AppHandle, title: String, grade: String, term: String,
 }
 
 #[tauri::command]
-pub fn update_course(app: AppHandle, id: i64, title: String, grade: String, term: String, description: String) -> Result<Course, String> {
+fn update_course(app: AppHandle, id: i64, title: String, grade: String, term: String, description: String) -> Result<Course, String> {
     let clean_title = title.trim();
     if clean_title.is_empty() { return Err("课程名称不能为空".into()); }
     let conn = connect(&app)?;
@@ -175,7 +175,7 @@ pub fn update_course(app: AppHandle, id: i64, title: String, grade: String, term
 }
 
 #[tauri::command]
-pub fn archive_course(app: AppHandle, id: i64) -> Result<(), String> {
+fn archive_course(app: AppHandle, id: i64) -> Result<(), String> {
     let conn = connect(&app)?;
     let changed = conn.execute(
         "UPDATE courses SET deleted_at=CURRENT_TIMESTAMP, updated_at=CURRENT_TIMESTAMP WHERE id=?1 AND deleted_at IS NULL",
