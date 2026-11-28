@@ -61,6 +61,7 @@ function App() {
         <div className="top-actions">
           <label className="search"><Search size={16}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder="搜索课程、讲义、题目…" /><kbd>⌘ K</kbd></label>
           <button className="icon-button" aria-label="通知"><Bell size={18}/><i/></button>
+          <button className="plain" onClick={() => setDark(!dark)} aria-label="切换主题">{dark ? <Sun size={17}/> : <Moon size={17}/>}</button>
           <button className="avatar">樊</button>
         </div>
       </header>
