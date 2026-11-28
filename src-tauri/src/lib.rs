@@ -393,6 +393,7 @@ mod tests {
     #[test]
     fn chapters_and_lessons_keep_order_and_cascade_with_course() {
         let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
         migrate(&conn).unwrap();
         conn.execute("INSERT INTO courses(title) VALUES ('八上大培优')", []).unwrap();
         conn.execute("INSERT INTO chapters(course_id, title, sort_order) VALUES (1, '第一章', 0), (1, '第二章', 1)", []).unwrap();
