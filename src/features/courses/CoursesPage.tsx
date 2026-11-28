@@ -1,4 +1,5 @@
-import { FormEvent, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import type { FormEvent } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { Archive, BookOpen, LoaderCircle, Pencil, Plus, RefreshCw, Video } from "lucide-react";
 
