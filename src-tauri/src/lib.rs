@@ -185,6 +185,154 @@ fn archive_course(app: AppHandle, id: i64) -> Result<(), String> {
     Ok(())
 }
 
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Chapter {
+    pub id: i64,
+    pub course_id: i64,
+    pub title: String,
+    pub sort_order: i64,
+    pub lesson_count: i64,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Lesson {
+    pub id: i64,
+    pub chapter_id: i64,
+    pub title: String,
+    pub sort_order: i64,
+    pub notes: String,
+}
+
+#[tauri::command]
+fn list_chapters(app: AppHandle, course_id: i64) -> Result<Vec<Chapter>, String> {
+    let conn = connect(&app)?;
+    let mut stmt = conn.prepare(
+        "SELECT ch.id, ch.course_id, ch.title, ch.sort_order,
+                (SELECT COUNT(*) FROM lessons le WHERE le.chapter_id = ch.id)
+         FROM chapters ch
+         INNER JOIN courses co ON co.id = ch.course_id
+         WHERE ch.course_id = ?1 AND co.deleted_at IS NULL
+         ORDER BY ch.sort_order ASC, ch.id ASC"
+    ).map_err(|e| e.to_string())?;
+    let rows = stmt.query_map([course_id], |row| Ok(Chapter {
+        id: row.get(0)?, course_id: row.get(1)?, title: row.get(2)?,
+        sort_order: row.get(3)?, lesson_count: row.get(4)?,
+    })).map_err(|e| e.to_string())?;
+    rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn create_chapter(app: AppHandle, course_id: i64, title: String) -> Result<Chapter, String> {
+    let clean = title.trim();
+    if clean.is_empty() { return Err("章节名称不能为空".into()); }
+    if clean.chars().count() > 120 { return Err("章节名称不能超过 120 个字符".into()); }
+    let conn = connect(&app)?;
+    let order: i64 = conn.query_row(
+        "SELECT COALESCE(MAX(sort_order), -1) + 1 FROM chapters WHERE course_id = ?1",
+        [course_id], |row| row.get(0)
+    ).map_err(|e| e.to_string())?;
+    conn.execute(
+        "INSERT INTO chapters(course_id, title, sort_order) SELECT ?1, ?2, ?3
+         WHERE EXISTS(SELECT 1 FROM courses WHERE id=?1 AND deleted_at IS NULL)",
+        params![course_id, clean, order]
+    ).map_err(|e| e.to_string())?;
+    let id = conn.last_insert_rowid();
+    conn.query_row(
+        "SELECT id, course_id, title, sort_order, 0 FROM chapters WHERE id=?1",
+        [id], |row| Ok(Chapter { id: row.get(0)?, course_id: row.get(1)?, title: row.get(2)?, sort_order: row.get(3)?, lesson_count: row.get(4)? })
+    ).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn update_chapter(app: AppHandle, id: i64, title: String) -> Result<Chapter, String> {
+    let clean = title.trim();
+    if clean.is_empty() { return Err("章节名称不能为空".into()); }
+    if clean.chars().count() > 120 { return Err("章节名称不能超过 120 个字符".into()); }
+    let conn = connect(&app)?;
+    let changed = conn.execute("UPDATE chapters SET title=?1, updated_at=CURRENT_TIMESTAMP WHERE id=?2", params![clean, id])
+        .map_err(|e| e.to_string())?;
+    if changed == 0 { return Err("章节不存在".into()); }
+    conn.query_row(
+        "SELECT ch.id, ch.course_id, ch.title, ch.sort_order,
+                (SELECT COUNT(*) FROM lessons le WHERE le.chapter_id=ch.id)
+         FROM chapters ch WHERE ch.id=?1",
+        [id], |row| Ok(Chapter { id: row.get(0)?, course_id: row.get(1)?, title: row.get(2)?, sort_order: row.get(3)?, lesson_count: row.get(4)? })
+    ).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn delete_chapter(app: AppHandle, id: i64) -> Result<(), String> {
+    let conn = connect(&app)?;
+    let changed = conn.execute("DELETE FROM chapters WHERE id=?1", [id]).map_err(|e| e.to_string())?;
+    if changed == 0 { return Err("章节不存在".into()); }
+    Ok(())
+}
+
+#[tauri::command]
+fn list_lessons(app: AppHandle, chapter_id: i64) -> Result<Vec<Lesson>, String> {
+    let conn = connect(&app)?;
+    let mut stmt = conn.prepare(
+        "SELECT id, chapter_id, title, sort_order, notes
+         FROM lessons WHERE chapter_id=?1 ORDER BY sort_order ASC, id ASC"
+    ).map_err(|e| e.to_string())?;
+    let rows = stmt.query_map([chapter_id], |row| Ok(Lesson {
+        id: row.get(0)?, chapter_id: row.get(1)?, title: row.get(2)?,
+        sort_order: row.get(3)?, notes: row.get(4)?,
+    })).map_err(|e| e.to_string())?;
+    rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn create_lesson(app: AppHandle, chapter_id: i64, title: String, notes: String) -> Result<Lesson, String> {
+    let clean = title.trim();
+    if clean.is_empty() { return Err("课时名称不能为空".into()); }
+    if clean.chars().count() > 160 { return Err("课时名称不能超过 160 个字符".into()); }
+    let conn = connect(&app)?;
+    let order: i64 = conn.query_row(
+        "SELECT COALESCE(MAX(sort_order), -1) + 1 FROM lessons WHERE chapter_id=?1",
+        [chapter_id], |row| row.get(0)
+    ).map_err(|e| e.to_string())?;
+    let changed = conn.execute(
+        "INSERT INTO lessons(chapter_id, title, sort_order, notes)
+         SELECT ?1, ?2, ?3, ?4 WHERE EXISTS(SELECT 1 FROM chapters WHERE id=?1)",
+        params![chapter_id, clean, order, notes.trim()]
+    ).map_err(|e| e.to_string())?;
+    if changed == 0 { return Err("所属章节不存在".into()); }
+    let id = conn.last_insert_rowid();
+    conn.query_row(
+        "SELECT id, chapter_id, title, sort_order, notes FROM lessons WHERE id=?1",
+        [id], |row| Ok(Lesson { id: row.get(0)?, chapter_id: row.get(1)?, title: row.get(2)?, sort_order: row.get(3)?, notes: row.get(4)? })
+    ).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn update_lesson(app: AppHandle, id: i64, title: String, notes: String) -> Result<Lesson, String> {
+    let clean = title.trim();
+    if clean.is_empty() { return Err("课时名称不能为空".into()); }
+    if clean.chars().count() > 160 { return Err("课时名称不能超过 160 个字符".into()); }
+    let conn = connect(&app)?;
+    let changed = conn.execute(
+        "UPDATE lessons SET title=?1, notes=?2, updated_at=CURRENT_TIMESTAMP WHERE id=?3",
+        params![clean, notes.trim(), id]
+    ).map_err(|e| e.to_string())?;
+    if changed == 0 { return Err("课时不存在".into()); }
+    conn.query_row(
+        "SELECT id, chapter_id, title, sort_order, notes FROM lessons WHERE id=?1",
+        [id], |row| Ok(Lesson { id: row.get(0)?, chapter_id: row.get(1)?, title: row.get(2)?, sort_order: row.get(3)?, notes: row.get(4)? })
+    ).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn delete_lesson(app: AppHandle, id: i64) -> Result<(), String> {
+    let conn = connect(&app)?;
+    let changed = conn.execute("DELETE FROM lessons WHERE id=?1", [id]).map_err(|e| e.to_string())?;
+    if changed == 0 { return Err("课时不存在".into()); }
+    Ok(())
+}
+
 pub fn run() {
     tauri::Builder::default()
         .setup(|app| {
@@ -192,7 +340,7 @@ pub fn run() {
             let _ = connect(&handle).map_err(std::io::Error::other)?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![list_courses, create_course, update_course, archive_course])
+        .invoke_handler(tauri::generate_handler![list_courses, create_course, update_course, archive_course, list_chapters, create_chapter, update_chapter, delete_chapter, list_lessons, create_lesson, update_lesson, delete_lesson])
         .run(tauri::generate_context!())
         .expect("启动樊老师数学工作台失败");
 }
