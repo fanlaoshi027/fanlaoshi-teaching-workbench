@@ -2,6 +2,7 @@ name: Desktop Build
 on:
   workflow_dispatch:
   push:
+    branches: ["develop/app-shell"]
     tags: ["v*"]
 permissions:
   contents: write
