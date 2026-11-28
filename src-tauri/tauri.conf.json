@@ -10,22 +10,35 @@
     "frontendDist": "../dist"
   },
   "app": {
-    "windows": [{
-      "title": "樊老师数学笔记 · 教学与内容运营工作台",
-      "width": 1440,
-      "height": 920,
-      "minWidth": 980,
-      "minHeight": 680,
-      "resizable": true,
-      "fullscreen": false
-    }],
-    "security": { "csp": null }
+    "windows": [
+      {
+        "title": "樊老师数学笔记 · 教学与内容运营工作台",
+        "width": 1440,
+        "height": 920,
+        "minWidth": 980,
+        "minHeight": 680,
+        "resizable": true,
+        "fullscreen": false
+      }
+    ],
+    "security": {
+      "csp": null
+    }
   },
   "bundle": {
     "active": true,
-    "targets": ["dmg", "msi", "nsis"],
+    "targets": [
+      "dmg",
+      "msi",
+      "nsis"
+    ],
     "category": "Education",
     "shortDescription": "数学教学与内容运营工作台",
-    "longDescription": "管理录播课程、题库讲义、四平台内容和学生学情。"
+    "longDescription": "管理录播课程、题库讲义、四平台内容和学生学情。",
+    "icon": [
+      "icons/icon.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ]
   }
 }
