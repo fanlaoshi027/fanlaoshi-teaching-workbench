@@ -21,6 +21,7 @@
 - SQLite 初始 schema 和数据库自动初始化
 - 课程列表、新建、编辑、归档（软删除）命令
 - 课程管理页面已连接 Tauri commands；浏览器预览使用醒目标记的临时演示模式
+- 课程章节与课时目录第一版：新增、编辑、删除及课时备注，SQLite 持久化
 - SQLite schema / 课程约束单元测试
 - 自动生成 PNG / ICO / ICNS 应用图标
 - WiX MSI 安装包配置为 zh-CN，解决中文资源 code page 问题
