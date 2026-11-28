@@ -196,3 +196,48 @@ pub fn run() {
         .run(tauri::generate_context!())
         .expect("启动樊老师数学工作台失败");
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rusqlite::Connection;
+
+    #[test]
+    fn initial_schema_is_created_and_versioned() {
+        let conn = Connection::open_in_memory().unwrap();
+        migrate(&conn).unwrap();
+        let version: i64 = conn.query_row(
+            "SELECT MAX(version) FROM schema_migrations", [], |row| row.get(0)
+        ).unwrap();
+        assert_eq!(version, 1);
+        let tables: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('courses','chapters','lessons','storage_locations','media_assets','video_segments')",
+            [], |row| row.get(0)
+        ).unwrap();
+        assert_eq!(tables, 6);
+    }
+
+    #[test]
+    fn course_title_must_not_be_blank() {
+        let conn = Connection::open_in_memory().unwrap();
+        migrate(&conn).unwrap();
+        let result = conn.execute("INSERT INTO courses(title) VALUES ('   ')", []);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn archived_courses_are_soft_deleted() {
+        let conn = Connection::open_in_memory().unwrap();
+        migrate(&conn).unwrap();
+        conn.execute("INSERT INTO courses(title) VALUES ('测试课程')", []).unwrap();
+        conn.execute("UPDATE courses SET deleted_at=CURRENT_TIMESTAMP WHERE id=1", []).unwrap();
+        let visible: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM courses WHERE deleted_at IS NULL", [], |row| row.get(0)
+        ).unwrap();
+        let retained: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM courses", [], |row| row.get(0)
+        ).unwrap();
+        assert_eq!(visible, 0);
+        assert_eq!(retained, 1);
+    }
+}
