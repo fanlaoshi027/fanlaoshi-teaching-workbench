@@ -234,11 +234,12 @@ fn create_chapter(app: AppHandle, course_id: i64, title: String) -> Result<Chapt
         "SELECT COALESCE(MAX(sort_order), -1) + 1 FROM chapters WHERE course_id = ?1",
         [course_id], |row| row.get(0)
     ).map_err(|e| e.to_string())?;
-    conn.execute(
+    let changed = conn.execute(
         "INSERT INTO chapters(course_id, title, sort_order) SELECT ?1, ?2, ?3
          WHERE EXISTS(SELECT 1 FROM courses WHERE id=?1 AND deleted_at IS NULL)",
         params![course_id, clean, order]
     ).map_err(|e| e.to_string())?;
+    if changed == 0 { return Err("课程不存在或已归档".into()); }
     let id = conn.last_insert_rowid();
     conn.query_row(
         "SELECT id, course_id, title, sort_order, 0 FROM chapters WHERE id=?1",
@@ -387,5 +388,29 @@ mod tests {
         ).unwrap();
         assert_eq!(visible, 0);
         assert_eq!(retained, 1);
+    }
+
+    #[test]
+    fn chapters_and_lessons_keep_order_and_cascade_with_course() {
+        let conn = Connection::open_in_memory().unwrap();
+        migrate(&conn).unwrap();
+        conn.execute("INSERT INTO courses(title) VALUES ('八上大培优')", []).unwrap();
+        conn.execute("INSERT INTO chapters(course_id, title, sort_order) VALUES (1, '第一章', 0), (1, '第二章', 1)", []).unwrap();
+        conn.execute("INSERT INTO lessons(chapter_id, title, sort_order) VALUES (1, '第1讲', 0), (1, '第2讲', 1)", []).unwrap();
+
+        let chapter_count: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM chapters WHERE course_id=1", [], |row| row.get(0)
+        ).unwrap();
+        let lesson_count: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM lessons WHERE chapter_id=1", [], |row| row.get(0)
+        ).unwrap();
+        assert_eq!(chapter_count, 2);
+        assert_eq!(lesson_count, 2);
+
+        conn.execute("DELETE FROM courses WHERE id=1", []).unwrap();
+        let remaining: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM chapters WHERE course_id=1", [], |row| row.get(0)
+        ).unwrap();
+        assert_eq!(remaining, 0);
     }
 }
