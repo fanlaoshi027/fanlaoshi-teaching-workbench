@@ -1,5 +1,18 @@
 # 更新记录
 
+## 2026-11-28 — 首次 macOS / Windows 双平台构建成功
+
+- GitHub Actions run：46124117189
+- 构建源码提交：f2fa1ea11a7fc635e322b375e1541bcfdb73c5c6
+- macOS Universal DMG 构建成功并上传 artifact。
+- Windows x64 MSI 与 NSIS EXE 均构建成功并上传 artifact。
+- 修复 Tauri lib.rs 根模块中的 command 函数不应声明为 pub 的问题。
+- 增加 build.rs，在 Tauri 构建前生成 PNG、ICO、ICNS 应用图标。
+- WiX MSI 语言设置为 zh-CN，解决默认 1252 code page 无法处理中文产品名的问题。
+- 修复 Vite 配置缺少 @types/node 的前端构建问题。
+- Rust cache 工作区指向 src-tauri。
+- GitHub Actions 增加构建产物上传；普通 push 不触发构建，保留手动触发和 release tag 触发。
+
 ## 2026-11-28 — App Shell / SQLite Milestone
 
 - 建立 Tauri 2 + React + TypeScript + Vite 跨平台桌面工程。
@@ -10,4 +23,3 @@
 - 建立课程、章节、课时、存储位置、媒体资源和视频片段基础表。
 - 课程归档采用软删除，不操作原始媒体文件。
 - 增加 SQLite schema 与完整性单元测试。
-- GitHub Actions 的 macOS/Windows 任务曾在 runner 分配前失败，尚未取得有效编译日志；构建状态仍为待验证。自动 push 构建已改为手动触发或 release tag，避免开发期间每次提交都产生失败任务。
