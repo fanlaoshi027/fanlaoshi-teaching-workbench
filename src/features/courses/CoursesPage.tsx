@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { Archive, BookOpen, LoaderCircle, Pencil, Plus, RefreshCw, Video } from "lucide-react";
+import { Archive, BookOpen, LoaderCircle, Pencil, Plus, RefreshCw, Video, ListTree } from "lucide-react";
+import CourseCatalogPage from "./CourseCatalogPage";
 
 type Course = {
   id: number;
@@ -31,6 +32,7 @@ export default function CoursesPage() {
   const [term, setTerm] = useState("上册");
   const [description, setDescription] = useState("");
   const [showForm, setShowForm] = useState(false);
+  const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
 
   async function refresh() {
     setLoading(true);
@@ -112,6 +114,8 @@ export default function CoursesPage() {
     }
   }
 
+  if (selectedCourse) return <CourseCatalogPage course={selectedCourse} onBack={() => setSelectedCourse(null)} />;
+
   return <section className="content module-page">
     <div className="page-title-row">
       <div>
@@ -142,7 +146,7 @@ export default function CoursesPage() {
       <div className="course-list">{courses.map(course => <article className="course-card panel" key={course.id}>
         <div className="course-symbol"><Video size={20}/></div>
         <div className="course-info"><b>{course.title}</b><span>{course.grade} · {course.term || "未设置学期"}</span>{course.description && <small>{course.description}</small>}</div>
-        <div className="course-actions"><button className="icon-button" title="编辑课程" onClick={() => editCourse(course)}><Pencil size={16}/></button><button className="icon-button" title="归档课程" onClick={() => void archive(course)}><Archive size={16}/></button></div>
+        <div className="course-actions"><button className="icon-button" title="管理章节与课时" onClick={() => setSelectedCourse(course)}><ListTree size={16}/></button><button className="icon-button" title="编辑课程" onClick={() => editCourse(course)}><Pencil size={16}/></button><button className="icon-button" title="归档课程" onClick={() => void archive(course)}><Archive size={16}/></button></div>
       </article>)}</div>
     }
     <div className="editor-callout"><BookOpen size={20}/><div><b>下一步：章节与课时</b><p>课程建档完成后，再为课程添加章节、课时，并关联原始视频和讲义。归档课程不会删除任何原始文件。</p></div></div>
