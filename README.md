@@ -20,7 +20,22 @@
 - 课程列表、新建、编辑、归档（软删除）命令
 - 课程管理页面已连接 Tauri commands；浏览器预览使用醒目标记的临时演示模式
 - SQLite schema / 课程约束单元测试
-- macOS / Windows GitHub Actions 构建配置（仍需排查 runner 启动失败并完成真实构建验证）
+- 自动生成 PNG / ICO / ICNS 应用图标
+- WiX MSI 安装包配置为 zh-CN，解决中文资源 code page 问题
+
+## 首次跨平台构建成功（2026-11-28）
+
+GitHub Actions： https://github.com/fanlaoshi027/fanlaoshi-teaching-workbench/actions/runs/46124117189
+
+构建源码提交：`f2fa1ea11a7fc635e322b375e1541bcfdb73c5c6`
+
+- macOS：Universal DMG，构建成功
+- Windows x64：MSI 构建成功
+- Windows x64：NSIS EXE 安装程序构建成功
+- 两个平台的前端生产构建、Rust 编译和 Tauri 安装包生成均通过
+- 安装包已上传为 GitHub Actions artifacts，保留至 2027-02-26
+
+**构建成功不等于完成签名、公证或真实设备安装验收。** 目前仍需在 Mac 和 Windows 设备上分别安装、启动并检查课程新建/编辑/归档与数据库持久化。
 
 数据库位于系统应用数据目录，不放在安装目录。课程归档不删除视频文件。
 
@@ -41,4 +56,4 @@ npm run tauri build
 macOS 需要 Xcode Command Line Tools；Windows 需要 Microsoft C++ Build Tools 与 WebView2 Runtime。
 
 ## 开发原则
-Apple 专业软件风格、舒适信息密度、沉稳钴蓝。功能以真实工作流为中心，先做可靠的核心闭环，不堆砌模块。任何构建状态都以实际 CI 和本机运行结果为准。
+Apple 专业软件风格、舒适信息密度、沉稳钴蓝。功能以真实工作流为中心，先做可靠的核心闭环，不堆砌模块。普通代码提交不触发桌面构建；只在手动触发或 release tag 时进行完整构建。任何构建状态都以实际 CI 和本机运行结果为准。
