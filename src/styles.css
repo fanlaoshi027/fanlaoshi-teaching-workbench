@@ -148,3 +148,76 @@ body{font-size:14px;min-width:960px}
   .quick-grid,.module-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .dashboard-grid{grid-template-columns:1fr}
 }
+
+
+/* Second polish pass: hierarchy, contrast, and dense-area legibility */
+body,.app{line-height:1.5}
+.brand span,.nav-caption,.storage-status,.search kbd,
+.quick-card small,.panel-heading p,.section-heading p,
+.recent-copy small,.module-card small,.module-foot,
+.bottom-note,.bottom-note button,.filter-tab,.filter-more,
+.table-toolbar,.table-toolbar small,.table-head,.table-row,
+.state-blue,.state-green,.state-orange,.editor-callout p,
+.statusbar,.demo-notice,.error-notice,.form-heading small,
+.form-grid label,.course-toolbar,.course-toolbar span,
+.course-info span,.course-info small,.empty-state{
+  font-size:12px;
+}
+.eyebrow{font-size:11px;line-height:1.35}
+.search input{font-size:14px}
+.recent-copy b,.table-row b,.course-info b{font-size:14px}
+.module-card b,.quick-card b{font-size:15px}
+.panel-heading h2,.section-heading h2{font-size:17px}
+.form-grid input,.form-grid select,.form-grid textarea{min-height:42px;font-size:14px}
+.form-grid textarea{min-height:76px}
+.primary-button,.outline-button,.filter-tab,.filter-more{font-weight:550}
+.nav-item{min-height:46px}
+.icon-button{min-width:36px;min-height:36px}
+.course-card{min-height:78px}
+.empty-state b{font-size:15px}
+
+.data-table{min-width:680px}
+.table-panel{overflow-x:auto;overflow-y:hidden}
+.table-head,.table-row{min-height:48px}
+.table-row{line-height:1.45}
+.table-row span,.table-row b{overflow-wrap:anywhere}
+.statusbar{min-height:37px}
+
+.app.dark .quick-icon.blue{background:#263d60;color:#8bbaff}
+.app.dark .quick-icon.green{background:#203d35;color:#7bd6a8}
+.app.dark .quick-icon.orange{background:#493629;color:#ffbd83}
+.app.dark .quick-icon.purple{background:#382f50;color:#c2a9ff}
+.app.dark .recent-icon.blue{background:#263d60;color:#8bbaff}
+.app.dark .recent-icon.green{background:#203d35;color:#7bd6a8}
+.app.dark .recent-icon.orange{background:#493629;color:#ffbd83}
+.app.dark .state-blue{background:#263d60;color:#a8caff}
+.app.dark .state-green{background:#203d35;color:#91dfb5}
+.app.dark .state-orange{background:#493629;color:#ffd0a6}
+.app.dark .demo-notice{background:#453821;color:#f4d39a;border-color:#66502d}
+.app.dark .error-notice{background:#482b2c;color:#ffb9b5;border-color:#704042}
+
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{
+  outline:3px solid color-mix(in srgb,var(--blue) 42%,transparent);
+  outline-offset:2px;
+}
+button:disabled{opacity:.58;cursor:not-allowed}
+.nav-item,.quick-card,.module-card,.outline-button,.primary-button,.icon-button{
+  transition:background-color .15s ease,border-color .15s ease,box-shadow .15s ease,transform .15s ease,color .15s ease;
+}
+@media(max-width:1100px){
+  .sidebar{width:220px}
+  .content{padding:30px 26px}
+  .topbar{padding:0 26px}
+  .search{width:250px}
+}
+@media(max-width:1000px){
+  .sidebar{width:198px;padding-left:12px;padding-right:12px}
+  .brand{padding-left:6px}
+  .content{padding-left:20px;padding-right:20px}
+  .topbar{padding-left:20px;padding-right:20px}
+  .search{width:210px}
+  .search kbd{display:none}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
