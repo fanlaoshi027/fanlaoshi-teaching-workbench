@@ -1,6 +1,198 @@
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
+use rusqlite::{params, Connection, OptionalExtension};
+use serde::Serialize;
+use std::{fs, path::PathBuf};
+use tauri::{AppHandle, Manager};
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Course {
+    pub id: i64,
+    pub title: String,
+    pub grade: String,
+    pub term: String,
+    pub description: String,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+fn database_path(app: &AppHandle) -> Result<PathBuf, String> {
+    let mut dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    dir.push("teaching-workbench.sqlite3");
+    Ok(dir)
+}
+
+fn connect(app: &AppHandle) -> Result<Connection, String> {
+    let path = database_path(app)?;
+    let conn = Connection::open(path).map_err(|e| e.to_string())?;
+    conn.execute_batch("PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;")
+        .map_err(|e| e.to_string())?;
+    migrate(&conn)?;
+    Ok(conn)
+}
+
+fn migrate(conn: &Connection) -> Result<(), String> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS schema_migrations (
+            version INTEGER PRIMARY KEY,
+            applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+
+        CREATE TABLE IF NOT EXISTS courses (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT NOT NULL CHECK(length(trim(title)) > 0),
+            grade TEXT NOT NULL DEFAULT '',
+            term TEXT NOT NULL DEFAULT '',
+            description TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            deleted_at TEXT
+        );
+        CREATE INDEX IF NOT EXISTS idx_courses_updated_at ON courses(updated_at DESC);
+
+        CREATE TABLE IF NOT EXISTS chapters (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            course_id INTEGER NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+            title TEXT NOT NULL,
+            sort_order INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS idx_chapters_course_order ON chapters(course_id, sort_order);
+
+        CREATE TABLE IF NOT EXISTS lessons (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            chapter_id INTEGER NOT NULL REFERENCES chapters(id) ON DELETE CASCADE,
+            title TEXT NOT NULL,
+            sort_order INTEGER NOT NULL DEFAULT 0,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS idx_lessons_chapter_order ON lessons(chapter_id, sort_order);
+
+        CREATE TABLE IF NOT EXISTS storage_locations (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            kind TEXT NOT NULL CHECK(kind IN ('local','smb','webdav','external')),
+            root_uri TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'unknown',
+            last_checked_at TEXT,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+
+        CREATE TABLE IF NOT EXISTS media_assets (
+            id TEXT PRIMARY KEY,
+            display_name TEXT NOT NULL,
+            media_kind TEXT NOT NULL DEFAULT 'video',
+            file_size INTEGER,
+            duration_ms INTEGER,
+            checksum TEXT,
+            availability TEXT NOT NULL DEFAULT 'unknown',
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            deleted_at TEXT
+        );
+
+        CREATE TABLE IF NOT EXISTS media_asset_locations (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            media_asset_id TEXT NOT NULL REFERENCES media_assets(id) ON DELETE CASCADE,
+            storage_location_id INTEGER REFERENCES storage_locations(id) ON DELETE SET NULL,
+            relative_path TEXT NOT NULL,
+            last_seen_at TEXT,
+            UNIQUE(media_asset_id, storage_location_id, relative_path)
+        );
+
+        CREATE TABLE IF NOT EXISTS lesson_media_refs (
+            lesson_id INTEGER NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
+            media_asset_id TEXT NOT NULL REFERENCES media_assets(id) ON DELETE RESTRICT,
+            sort_order INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY(lesson_id, media_asset_id)
+        );
+
+        CREATE TABLE IF NOT EXISTS video_segments (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            media_asset_id TEXT NOT NULL REFERENCES media_assets(id) ON DELETE RESTRICT,
+            title TEXT NOT NULL DEFAULT '',
+            start_ms INTEGER NOT NULL CHECK(start_ms >= 0),
+            end_ms INTEGER NOT NULL CHECK(end_ms > start_ms),
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+
+        INSERT OR IGNORE INTO schema_migrations(version) VALUES (1);"
+    ).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn list_courses(app: AppHandle) -> Result<Vec<Course>, String> {
+    let conn = connect(&app)?;
+    let mut stmt = conn.prepare(
+        "SELECT id, title, grade, term, description, created_at, updated_at
+         FROM courses WHERE deleted_at IS NULL ORDER BY updated_at DESC, id DESC"
+    ).map_err(|e| e.to_string())?;
+    let rows = stmt.query_map([], |row| Ok(Course {
+        id: row.get(0)?, title: row.get(1)?, grade: row.get(2)?, term: row.get(3)?,
+        description: row.get(4)?, created_at: row.get(5)?, updated_at: row.get(6)?,
+    })).map_err(|e| e.to_string())?;
+    rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn create_course(app: AppHandle, title: String, grade: String, term: String, description: String) -> Result<Course, String> {
+    let clean_title = title.trim();
+    if clean_title.is_empty() { return Err("课程名称不能为空".into()); }
+    if clean_title.chars().count() > 120 { return Err("课程名称不能超过 120 个字符".into()); }
+    let conn = connect(&app)?;
+    conn.execute(
+        "INSERT INTO courses(title, grade, term, description) VALUES (?1, ?2, ?3, ?4)",
+        params![clean_title, grade.trim(), term.trim(), description.trim()]
+    ).map_err(|e| e.to_string())?;
+    let id = conn.last_insert_rowid();
+    conn.query_row(
+        "SELECT id, title, grade, term, description, created_at, updated_at FROM courses WHERE id=?1",
+        [id],
+        |row| Ok(Course { id: row.get(0)?, title: row.get(1)?, grade: row.get(2)?, term: row.get(3)?, description: row.get(4)?, created_at: row.get(5)?, updated_at: row.get(6)? })
+    ).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn update_course(app: AppHandle, id: i64, title: String, grade: String, term: String, description: String) -> Result<Course, String> {
+    let clean_title = title.trim();
+    if clean_title.is_empty() { return Err("课程名称不能为空".into()); }
+    let conn = connect(&app)?;
+    let changed = conn.execute(
+        "UPDATE courses SET title=?1, grade=?2, term=?3, description=?4, updated_at=CURRENT_TIMESTAMP
+         WHERE id=?5 AND deleted_at IS NULL",
+        params![clean_title, grade.trim(), term.trim(), description.trim(), id]
+    ).map_err(|e| e.to_string())?;
+    if changed == 0 { return Err("课程不存在或已删除".into()); }
+    conn.query_row(
+        "SELECT id, title, grade, term, description, created_at, updated_at FROM courses WHERE id=?1",
+        [id],
+        |row| Ok(Course { id: row.get(0)?, title: row.get(1)?, grade: row.get(2)?, term: row.get(3)?, description: row.get(4)?, created_at: row.get(5)?, updated_at: row.get(6)? })
+    ).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn archive_course(app: AppHandle, id: i64) -> Result<(), String> {
+    let conn = connect(&app)?;
+    let changed = conn.execute(
+        "UPDATE courses SET deleted_at=CURRENT_TIMESTAMP, updated_at=CURRENT_TIMESTAMP WHERE id=?1 AND deleted_at IS NULL",
+        [id]
+    ).map_err(|e| e.to_string())?;
+    if changed == 0 { return Err("课程不存在或已归档".into()); }
+    Ok(())
+}
+
 pub fn run() {
     tauri::Builder::default()
+        .setup(|app| {
+            let handle = app.handle().clone();
+            let _ = connect(&handle).map_err(std::io::Error::other)?;
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![list_courses, create_course, update_course, archive_course])
         .run(tauri::generate_context!())
         .expect("启动樊老师数学工作台失败");
 }
