@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import CoursesPage from "./features/courses/CoursesPage";
 import {
   Activity, Archive, ArrowRight, Bell, BookOpen, Check, ChevronDown, ChevronRight,
   CircleHelp, Clock3, FileText, FolderOpen, GraduationCap, HardDrive, Home,
@@ -66,7 +67,7 @@ function App() {
         </div>
       </header>
 
-      {page === "home" ? <Dashboard setPage={setPage} done={done} setDone={setDone}/> : <ModulePage page={page} query={query} setPage={setPage}/>}
+      {page === "home" ? <Dashboard setPage={setPage} done={done} setDone={setDone}/> : page === "courses" ? <CoursesPage/> : <ModulePage page={page} query={query} setPage={setPage}/>}
       <footer className="statusbar"><span><i className="status-dot"/> 工作区就绪</span><span>本地数据 · 尚未连接外部存储</span><span>V0.1.0 · 框架预览</span></footer>
     </main>
   </div>;
