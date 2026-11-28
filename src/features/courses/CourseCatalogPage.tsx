@@ -93,6 +93,7 @@ export default function CourseCatalogPage({ course, onBack }: { course: Course; 
         else await invoke("update_lesson", { id: lessonEditingId, title: lessonTitle, notes: lessonNotes });
       } else if (lessonEditingId === null) {
         setLessons(current => [...current, { id: Math.max(0, ...current.map(x => x.id)) + 1, chapterId: selectedChapterId, title: lessonTitle.trim(), sortOrder: current.length, notes: lessonNotes.trim() }]);
+        setChapters(current => current.map(x => x.id === selectedChapterId ? { ...x, lessonCount: x.lessonCount + 1 } : x));
       } else {
         setLessons(current => current.map(x => x.id === lessonEditingId ? { ...x, title: lessonTitle.trim(), notes: lessonNotes.trim() } : x));
       }
@@ -106,6 +107,7 @@ export default function CourseCatalogPage({ course, onBack }: { course: Course; 
     try {
       if (desktop) await invoke("delete_lesson", { id: lesson.id });
       setLessons(current => current.filter(x => x.id !== lesson.id));
+      if (!desktop) setChapters(current => current.map(x => x.id === lesson.chapterId ? { ...x, lessonCount: Math.max(0, x.lessonCount - 1) } : x));
       if (desktop) await refreshChapters();
     } catch (e) { setError(String(e)); }
   }
